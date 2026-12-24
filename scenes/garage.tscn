@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/garage.gd" id="1_g"]
+[ext_resource type="Script" path="res://scripts/showroom_turntable.gd" id="2_st"]
+
+[node name="Garage" type="Node3D"]
+script = ExtResource("1_g")
+
+[node name="ShowroomTurntable" type="Node3D" parent="."]
+script = ExtResource("2_st")
+
+[node name="GarageCamera" type="Camera3D" parent="."]
+transform = Transform3D(0.848048, -0.10953, 0.518486, 0, 0.978436, 0.206551, -0.529919, -0.175166, 0.829761, 3.35, 1.9, 5.2)
+current = true
+fov = 46.0
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="Root" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

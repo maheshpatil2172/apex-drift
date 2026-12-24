@@ -1,0 +1,33 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/race_manager.gd" id="1_rm"]
+[ext_resource type="Script" path="res://scripts/track_builder.gd" id="2_tb"]
+[ext_resource type="Script" path="res://scripts/environment_builder.gd" id="3_eb"]
+[ext_resource type="Script" path="res://scripts/traffic_manager.gd" id="4_tm"]
+[ext_resource type="PackedScene" path="res://scenes/car.tscn" id="5_car"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="6_cam"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="7_hud"]
+
+[node name="RaceWorld" type="Node3D"]
+script = ExtResource("1_rm")
+
+[node name="TrackBuilder" type="Node3D" parent="."]
+script = ExtResource("2_tb")
+
+[node name="EnvironmentBuilder" type="Node3D" parent="."]
+script = ExtResource("3_eb")
+
+[node name="TrafficManager" type="Node3D" parent="."]
+script = ExtResource("4_tm")
+
+[node name="PlayerCar" parent="." instance=ExtResource("5_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.35, 14)
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.98, 0.19, 0, -0.19, 0.98, 2.2, 3.1, 21)
+current = true
+script = ExtResource("6_cam")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="RaceHUD" parent="UILayer" instance=ExtResource("7_hud")]

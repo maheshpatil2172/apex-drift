@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_mm"]
+[ext_resource type="Script" path="res://scripts/showroom_turntable.gd" id="2_st"]
+
+[node name="MainMenu" type="Node3D"]
+script = ExtResource("1_mm")
+
+[node name="ShowroomTurntable" type="Node3D" parent="."]
+script = ExtResource("2_st")
+
+[node name="MenuCamera" type="Camera3D" parent="."]
+transform = Transform3D(0.927184, -0.072571, 0.367518, 0, 0.981063, 0.193691, -0.374607, -0.179587, 0.909626, 1.55, 2.35, 7.6)
+current = true
+fov = 48.0
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="Root" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

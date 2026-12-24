@@ -1,0 +1,145 @@
+name: Build Android Debug APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR_NAME: "4.8.stable"
+  EXPORT_PRESET: "Android"
+  APK_NAME: "apex_drift-debug.apk"
+
+jobs:
+  build-android:
+    name: Build & Verify Android Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android SDK tools and platform 35 are installed
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_SDK_DIR=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Cache Godot editor and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATE_DIR_NAME }}
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/godot"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR_NAME}"
+
+          echo "Downloading Godot editor..."
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -qo /tmp/godot.zip -d "${{ runner.temp }}/godot"
+          mv "${{ runner.temp }}/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "${{ runner.temp }}/godot/godot"
+          chmod +x "${{ runner.temp }}/godot/godot"
+          rm -f /tmp/godot.zip
+
+          echo "Downloading Godot export templates..."
+          curl -sSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -qo /tmp/templates.tpz -d /tmp/templates_extract
+          mv /tmp/templates_extract/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR_NAME}/"
+          rm -rf /tmp/templates.tpz /tmp/templates_extract
+
+          ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR_NAME}/android_"*
+
+      - name: Add Godot binary to PATH and check version
+        run: |
+          echo "${{ runner.temp }}/godot" >> "$GITHUB_PATH"
+          "${{ runner.temp }}/godot/godot" --headless --version
+
+      - name: Create debug keystore and configure Godot Android export settings
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$HOME/.local/share/godot/debug.keystore"
+          mkdir -p "$HOME/.local/share/godot" "$HOME/.config/godot"
+
+          if [ ! -f "$KEYSTORE_PATH" ]; then
+            keytool -genkeypair \
+              -keystore "$KEYSTORE_PATH" \
+              -alias androiddebugkey \
+              -storepass android \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=ApexDrift,C=US"
+          fi
+
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_SDK_DIR}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${KEYSTORE_PATH}"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import Godot project assets
+        run: |
+          set -euo pipefail
+          godot --headless --path . --import 2>&1 | tee import.log
+
+      - name: Run headless tests before APK build
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/test_runner.gd 2>&1 | tee test_runner.log
+          grep -Eq '^Results: [1-9][0-9]* passed, 0 failed' test_runner.log
+          godot --headless --path . --script res://tests/test_ui_layout.gd 2>&1 | tee test_ui.log
+          grep -Eq '^UI Layout Results: 0 failed' test_ui.log
+
+      - name: Build Android Debug APK
+        run: |
+          set -euo pipefail
+          mkdir -p build/android
+          godot --headless --path . --export-debug "${EXPORT_PRESET}" "build/android/${APK_NAME}" 2>&1 | tee export.log
+          ls -lh "build/android/${APK_NAME}"
+          test -s "build/android/${APK_NAME}"
+
+      - name: Verify APK signature and contents
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_SDK_DIR/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs "build/android/${APK_NAME}"
+          unzip -l "build/android/${APK_NAME}" | head -n 30
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-drift-debug-apk
+          path: build/android/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 30

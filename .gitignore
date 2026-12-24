@@ -1,0 +1,19 @@
+# Godot 4+ generated caches & confidential export credentials
+.godot/
+.nomedia
+
+# Build outputs (APKs are published as GitHub Actions artifacts)
+build/
+
+# OS / temporary files
+.DS_Store
+*.tmp
+*.bak
+*.log
+*.swp
+*~
+
+# Signing secrets (never commit keystores or passwords)
+*.keystore
+*.jks
+export_credentials.cfg
